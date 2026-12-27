@@ -1,0 +1,150 @@
+﻿Стрессовое тестирование NodesPlacement
+
+Команды выполнялись из каталога NodesPlacement.exe. Файлы карт
+размещались в data/maps. Каждый запуск проверялся отдельно.
+
+Исходное содержимое params.txt
+
+mode=single
+map_file=random_map_obstacles20_seed1.txt
+n=50
+r=15
+cells_per_r=15
+iterations_per_node=4000
+seed_alg=1
+
+1. Ошибки ввода и проверки параметров
+
+NodesPlacement.exe nonexistent_params.txt
+NodesPlacement.exe params.txt n=
+NodesPlacement.exe params.txt unknown=10
+NodesPlacement.exe params.txt n=abc
+NodesPlacement.exe params.txt n=0
+NodesPlacement.exe params.txt r=-15
+NodesPlacement.exe params.txt cells_per_r=0
+NodesPlacement.exe params.txt iterations_per_node=-1
+NodesPlacement.exe mode=test
+
+Файл nonexistent_params.txt отсутствовал. Ожидаемый код во всех случаях — 3.
+
+NodesPlacement.exe mode=series runs=0
+
+Проверили отказ при нулевом числе запусков в серии (код 5).
+
+Файл invalid_params.txt содержал две строки
+
+mode=single
+n=abc
+
+NodesPlacement.exe invalid_params.txt
+
+Проверили указание второй строки и ошибочного значения. Повторили
+команду при исключительной блокировке файла другим процессом.
+Во втором случае проверили сообщение об отказе открытия с путём
+к файлу. В обоих случаях ожидался код 3.
+
+2. Ошибки чтения и проверки карты
+
+NodesPlacement.exe params.txt map_file=nonexistent_map.txt
+
+Карта отсутствовала (код 6).
+
+NodesPlacement.exe mode=single map_file=blocked_map.txt
+
+На время этого запуска существующий файл был заблокирован для
+чтения другим процессом (код 7).
+
+NodesPlacement.exe mode=single map_file=missing_diameter.txt
+
+Проверили пустой файл, затем файл с единственной строкой
+RECT 0 0 1 2 0
+В обоих случаях отсутствовал диаметр (код 7).
+
+NodesPlacement.exe mode=single map_file=incomplete_rect.txt
+
+В описании препятствия отсутствовал угол поворота (код 7).
+Содержимое карты
+
+DIAMETER 200
+RECT 0 0 1 2
+
+NodesPlacement.exe params.txt map_file=invalid_map.txt
+
+Для разных вариантов файла проверили отказ чтения (код 7),
+неположительную ширину первого препятствия и выход диаметра
+за допустимый диапазон от 1 до 1 000 000 (код 3).
+
+3. Создание каталогов
+
+Для каждой проверки использовали отдельную копию NodesPlacement.exe.
+В check_maps вместо каталога data/maps создали обычный файл.
+В check_results создали каталог data/maps и обычный файл data/results.
+
+check_maps\NodesPlacement.exe mode=single
+check_results\NodesPlacement.exe mode=single
+
+Проверили сообщение с путём к каталогу запуска и код 4.
+
+4. Запись результатов
+
+В каждой из трёх папок находилась копия программы и карта
+data/maps/small.txt с единственной строкой DIAMETER 10.
+В пустом data/results заранее создали каталог с именем одного
+выходного файла. Для каждого запуска использовали свой каталог.
+
+check_txt — small_n1_r15_s1.txt
+check_txt\NodesPlacement.exe mode=single map_file=small.txt n=1 r=15 seed_alg=1 iterations_per_node=0
+
+check_svg — small_n1_r15_s1.svg
+check_svg\NodesPlacement.exe mode=single map_file=small.txt n=1 r=15 seed_alg=1 iterations_per_node=0
+
+check_bmp — small_n1_r15_s1.bmp
+check_bmp\NodesPlacement.exe mode=single map_file=small.txt n=1 r=15 seed_alg=1 iterations_per_node=0
+
+Проверили путь в сообщении об ошибке и прекращение записи.
+При отказе TXT (код 8) изображения не создавались. При отказе SVG
+(код 9) записан только TXT. При отказе BMP (код 10) записаны TXT и SVG.
+
+5. Особые случаи размещения
+
+NodesPlacement.exe params.txt map_file=blocked_map.txt
+
+Для этого запуска файл был доступен для чтения. Карта полностью
+закрыта препятствием. Проверили отсутствие места для узла (код 2).
+
+DIAMETER 200
+RECT 0 0 220 220 0
+
+NodesPlacement.exe params.txt n=200 iterations_per_node=0
+
+Проверили частичное размещение, вывод фактического числа узлов
+и сохранение трёх файлов результата (код 1).
+
+NodesPlacement.exe params.txt iterations_per_node=0
+NodesPlacement.exe params.txt n=1
+NodesPlacement.exe params.txt n=60
+
+Проверили расчёт без отжига, расчёт для одного узла и приоритет
+числа узлов из командной строки над значением из params.txt.
+
+Для проверки абсолютного пути передали ту же карту по полному пути.
+В команде ниже путь записан через переменную профиля пользователя.
+
+NodesPlacement.exe params.txt "map_file=%USERPROFILE%\source\repos\NodesPlacement\x64\Release\data\maps\random_map_obstacles20_seed1.txt"
+
+6. Ситуации, проверенные в отладчике Visual Studio Community 2022
+
+Конфигурация Debug x64. Использовали карту random_map_obstacles20_seed1.txt
+и параметры расчёта, приведённые в начале файла.
+
+- Отклонение пробной позиции за пределами круга (101; 0), внутри
+  препятствия (-48; 41) и в свободной клетке слишком близко к стене
+  (-52,1; 41,9). Проверили сохранение координат и числа покрытых клеток.
+- Восстановление координат и прежних связей при разрыве сети.
+- Переход к оценке покрытия при потере прямой связи, когда сохраняется
+  путь через другие узлы.
+- Восстановление покрытия, координат и связей при отклонении
+  перемещения, уменьшившего покрытие.
+- Сохранение лучшего результата при принятии ухудшающего перемещения.
+- Возврат лучшей расстановки при досрочном завершении отжига,
+  когда текущее покрытие меньше лучшего.
